@@ -49,7 +49,7 @@ Nothing rings until a number resolves. An unpaired install is inert on purpose.
 ### Prove the phone half in five seconds, before installing anything
 
 ```sh
-curl -sS https://serdaroztetik.com/aiphone/ring \
+curl -sS https://callmemcp.com/aiphone/ring \
   -H 'content-type: application/json' \
   -d '{"to":"<YOUR_10_DIGITS>","text":"Can you hear me?","from":"dsh"}'
 ```
@@ -68,8 +68,8 @@ what you said back.
 
 **Three things that happen without the model asking**
 
-- **Turn-end reachability.** A run stops, and 2 minutes later your phone gets a
-  line quoting what the agent last said. Type anything in that window and your
+- **Turn-end reachability** (off by default, set `turnEnd.mode: text`). A run
+  stops, and 2 minutes later your phone gets a line quoting what the agent last said. Type anything in that window and your
   phone stays quiet, so being at the keyboard costs you nothing. Set
   `turnEnd.mode: call` and it calls instead, then feeds your answer back with
   `agent.steer()`: a finished run picks itself up from what you said.
@@ -77,7 +77,8 @@ what you said back.
   (`approval.mode: answer`) ring you and take the decision from your voice.
   Anything that is not a clear yes denies, and an unanswered call hands the
   question back to whoever is at the keyboard. Silence never approves.
-- **Replies from the phone reach the run.** Text the thread from your phone an
+- **Replies from the phone reach the run** (off by default, set
+  `inbound.enabled: true`). Text the thread from your phone an
   hour later and it lands in that session: an idle run wakes up
   (`agent.followup()`), a busy one picks it up at its next step
   (`agent.inject()`).
@@ -94,11 +95,11 @@ you need.
 | `label` | `DSH: <folder>` | Thread name on the phone. One project keeps one conversation. |
 | `callTimeoutSeconds` | `300` | How long a call waits for an answer (30 to 300). |
 | `quietSeconds` | `900` | Minimum gap between UNSOLICITED contacts. Tools the model calls are never throttled. |
-| `turnEnd.mode` | `text` | `off`, `text`, or `call` when a run stops. |
+| `turnEnd.mode` | `off` | `off`, `text`, or `call` when a run stops. |
 | `turnEnd.graceSeconds` | `120` | Wait this long first; typing cancels it. Use `0` for one-shot headless runs. |
 | `turnEnd.reasons` | `completed, blocked, error` | Which turn endings are worth a phone. Also available: `max-tokens`, `aborted`. |
 | `approval.mode` | `text` | `off`, `text`, or `answer` (decide by voice). |
-| `inbound.enabled` | `true` | Deliver texts you send from the phone into the running session. |
+| `inbound.enabled` | `false` | Deliver texts you send from the phone into the running session. |
 
 Ring-the-phone-when-I-stop, and let me answer by voice:
 
@@ -148,7 +149,7 @@ that belongs to the app.
 
 - App Store: https://callmemcp.com/go/dsh
 - Google Play: https://callmemcp.com/go/play-dsh
-- Privacy policy: https://serdaroztetik.com/aiphone/privacy
+- Privacy policy: https://callmemcp.com/privacy
 - Also available for Claude Code and as a remote MCP server: https://github.com/radres/call-me
 
 Known limits, stated plainly:
@@ -158,13 +159,21 @@ Known limits, stated plainly:
 - **A voice answer is a transcript.** The approval path accepts only a clear yes
   and denies everything else, but do not point it at commands you would not want
   decided by a sentence.
-- There is no self-hosted deployment.
+- **Voice approval can run a tool.** With `approval.mode: answer`, a spoken yes on
+  the call allows that one tool call. Anyone who can answer your phone can say it,
+  and speech recognition can mishear.
+- **Inbound messages are instructions.** With `inbound.enabled: true`, texts and
+  voice messages on this thread are injected into the run as user input.
+- **Everything goes through the hosted service** at `callmemcp.com/aiphone`: calls,
+  texts, the turn-end quote of what the agent last said (if enabled) and the name of
+  the tool waiting for approval (`approval.mode: text` is the default). Set
+  `approval.mode: off` to stop that. There is no self-hosted deployment.
 
 ## Development
 
 ```sh
 npm install
-npm test        # 24 offline tests: a fake Cordis context and a recording fetch, no phone rings
+npm test        # 33 offline tests: a fake Cordis context and a recording fetch, no phone rings
 npm run check   # syntax
 ```
 

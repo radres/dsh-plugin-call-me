@@ -125,10 +125,10 @@ describe('plugin shape', () => {
 
   it('fills its own defaults through the schema', () => {
     const config = new Config({})
-    assert.equal(config.turnEnd.mode, 'text')
+    assert.equal(config.turnEnd.mode, 'off')
     assert.equal(config.turnEnd.graceSeconds, 120)
     assert.equal(config.approval.mode, 'text')
-    assert.equal(config.inbound.enabled, true)
+    assert.equal(config.inbound.enabled, false)
     assert.equal(config.quietSeconds, 900)
   })
 
@@ -291,6 +291,23 @@ describe('turn-end reachability', () => {
     ctx.dispose()
   })
 
+  for (const mode of ['text', 'call']) {
+    for (const quietSeconds of [0, 900]) {
+      it(`honors quietSeconds=${quietSeconds} when delayed ${mode} notifications fire together`, (t) => {
+        t.mock.timers.enable({ apis: ['setTimeout'] })
+        const calls = fakeFetch(() => ({ status: 'missed' }))
+        const ctx = fakeCtx(fakeAgent())
+        apply(ctx, { quietSeconds, turnEnd: { mode, graceSeconds: 60 }, inbound: { enabled: false } })
+        for (const id of ['session-1', 'session-2']) {
+          ctx.emit('session/event', { id }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+        }
+        t.mock.timers.tick(60_000)
+        const endpoint = mode === 'call' ? '/ring' : '/text'
+        assert.equal(calls.filter((call) => call.url.endsWith(endpoint)).length, quietSeconds === 0 ? 2 : 1)
+      })
+    }
+  }
+
   it('ignores a turn ending that is not in the configured reasons', async () => {
     const calls = fakeFetch(() => ({ ok: true }))
     const ctx = fakeCtx(fakeAgent())
@@ -370,6 +387,15 @@ describe('approval by phone', () => {
     assert.equal(await ctx.emit('approval/request', { toolName: 'bash' }, async () => 'unavailable'), 'rejected')
   })
 
+  for (const transcript of ['yes, if the backup succeeds', 'go ahead after the tests pass', 'approve? I am uncertain']) {
+    it(`rejects the conditional answer "${transcript}" at the listener`, async () => {
+      fakeFetch(() => ({ status: 'completed', transcript }))
+      const ctx = fakeCtx(fakeAgent())
+      apply(ctx, { approval: { mode: 'answer' }, quietSeconds: 0, inbound: { enabled: false } })
+      assert.equal(await ctx.emit('approval/request', { toolName: 'bash' }, async () => 'unavailable'), 'rejected')
+    })
+  }
+
   it('hands an unanswered call back to whoever is at the keyboard', async () => {
     fakeFetch(() => ({ status: 'missed', transcript: '' }))
     const ctx = fakeCtx(fakeAgent())
@@ -412,7 +438,7 @@ describe('inbound from the phone', () => {
     })
     const agent = fakeAgent()
     const ctx = fakeCtx(agent)
-    apply(ctx, { turnEnd: { mode: 'off' } })
+    apply(ctx, { turnEnd: { mode: 'off' }, inbound: { enabled: true } })
     await ctx.tools_.get('text_me').execute({ message: 'starting' }, { agent })
     await settle(60)
     ctx.dispose()
@@ -431,7 +457,7 @@ describe('inbound from the phone', () => {
     })
     const agent = fakeAgent()
     const ctx = fakeCtx(agent)
-    apply(ctx, { turnEnd: { mode: 'off' } })
+    apply(ctx, { turnEnd: { mode: 'off' }, inbound: { enabled: true } })
     await ctx.tools_.get('text_me').execute({ message: 'starting' }, { agent })
     await settle(60)
     ctx.dispose()
@@ -442,7 +468,7 @@ describe('inbound from the phone', () => {
     fakeFetch((url) => (url.includes('/sessions/events') ? { events: [], cursor: 0 } : { ok: true, session_token: 'curl_abc' }))
     const agent = fakeAgent()
     const ctx = fakeCtx(agent)
-    apply(ctx, { turnEnd: { mode: 'off' } })
+    apply(ctx, { turnEnd: { mode: 'off' }, inbound: { enabled: true } })
     await ctx.tools_.get('text_me').execute({ message: 'starting' }, { agent })
     await settle(20)
     assert.equal(ctx.has('agent/disposed'), true)
